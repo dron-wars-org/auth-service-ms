@@ -27,6 +27,21 @@ public class KafkaConfig {
     @Value("${spring.kafka.bootstrap-servers}")
     private String bootstrapServers;
 
+    @Value("${spring.kafka.properties.security.protocol:}")
+    private String securityProtocol;
+
+    @Value("${spring.kafka.properties.sasl.mechanism:}")
+    private String saslMechanism;
+
+    @Value("${spring.kafka.properties.sasl.jaas.config:}")
+    private String jaasConfig;
+
+    @Value("${spring.kafka.properties.ssl.truststore.type:}")
+    private String truststoreType;
+
+    @Value("${spring.kafka.properties.ssl.truststore.location:}")
+    private String truststoreLocation;
+
     @Bean
     public NewTopic userEventsTopic() {
         return TopicBuilder.name(userEventsTopic)
@@ -41,6 +56,13 @@ public class KafkaConfig {
         configProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         configProps.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
         configProps.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JacksonJsonSerializer.class);
+        if (!securityProtocol.isBlank()) {
+            configProps.put("security.protocol", securityProtocol);
+            configProps.put("sasl.mechanism", saslMechanism);
+            configProps.put("sasl.jaas.config", jaasConfig);
+            configProps.put("ssl.truststore.type", truststoreType);
+            configProps.put("ssl.truststore.location", truststoreLocation);
+        }
 
         // JacksonJsonSerializer por defecto en Spring Kafka 4.x ya usa un mapper
         // mejorado

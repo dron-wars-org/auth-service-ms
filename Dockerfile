@@ -14,5 +14,6 @@ RUN groupadd --system --gid 10001 auth \
 WORKDIR /app
 COPY --from=build /src/auth-service.jar /app/auth-service.jar
 USER 10001
+ENV SPRING_PROFILES_ACTIVE=container
 EXPOSE 8080
 ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/auth-service.jar"]
