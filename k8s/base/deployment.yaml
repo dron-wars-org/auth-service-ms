@@ -1,0 +1,128 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  labels:
+    app: auth
+    app.kubernetes.io/name: auth
+    app.kubernetes.io/part-of: dron-wars
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+        app.kubernetes.io/name: auth
+        app.kubernetes.io/part-of: dron-wars
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: auth
+          image: ghcr.io/dron-wars-org/auth-service-ms:unreleased
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HOME
+              value: /tmp
+            - name: SPRING_PROFILES_ACTIVE
+              value: container
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:postgresql://postgres.dron-wars-postgres.svc.cluster.local:5432/dron_wars?sslmode=verify-full&sslrootcert=/certs/postgres.crt
+            - name: SPRING_DATASOURCE_USERNAME
+              value: dron_wars_prod
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-db
+                  key: password
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-jwt
+                  key: jwt
+            - name: SPRING_DATA_REDIS_HOST
+              value: redis.dron-wars-redis.svc.cluster.local
+            - name: SPRING_DATA_REDIS_PORT
+              value: "6379"
+            - name: SPRING_DATA_REDIS_USERNAME
+              value: dron_wars_prod
+            - name: SPRING_DATA_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-redis
+                  key: password
+            - name: DRON_REDIS_KEY_PREFIX
+              value: "prod:"
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: kafka.dron-wars-kafka.svc.cluster.local:9092
+            - name: KAFKA_TOPIC_USER_EVENTS
+              value: prod.user-events
+            - name: KAFKA_SASL_USERNAME
+              value: dron_wars_prod
+            - name: KAFKA_SASL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-kafka
+                  key: password
+            - name: CORS_ALLOWED_ORIGINS
+              value: http://192.168.1.252
+          volumeMounts:
+            - name: certs
+              mountPath: /certs
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 30
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: certs
+          secret:
+            secretName: auth-certs
+        - name: tmp
+          emptyDir: {}
